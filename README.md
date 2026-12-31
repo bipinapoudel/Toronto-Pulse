@@ -7,13 +7,14 @@ vehicle feed (GTFS-Realtime).
 
 ## How collection works
 
-`.github/workflows/collect.yml` runs `collector/collect.py` about every
-5 minutes. Each run fetches the feed once, checks that it is valid
+A small Cloudflare Worker (`scheduler/worker.js`) starts
+`.github/workflows/collect.yml` every 5 minutes, which runs
+`collector/collect.py`. Each run fetches the feed once, checks that it is valid
 GTFS-Realtime, and saves the original bytes, gzipped, to a GitHub release:
 
     raw-2027-01-01/vehicles_20270101T170214Z.pb.gz
 
-Days and times in names are UTC. Scheduled runs do nothing before
+Days and times in names are UTC. Timed runs save nothing before
 January 1, 2027 (Toronto time). The "Run workflow" button works at any time.
 
 Each run logs a one-line summary: vehicle count, routes, and feed age. An
@@ -32,6 +33,16 @@ Needs Python 3.11 or later.
 
     gh release download raw-2027-01-01 --dir snapshots/2027-01-01
 
+## Set up the timer
+
+1. Create a fine-grained GitHub token for this repo only, with the Actions
+   permission set to read and write.
+2. Create a Cloudflare Worker with the code in `scheduler/worker.js`.
+3. Add the token to the Worker as a secret named `GITHUB_TOKEN`.
+4. Add the cron trigger `*/5 * * * *`.
+
+When the token expires, make a new one and replace the secret.
+
 ## Settings
 
 | Variable     | Values                               | Default |
@@ -45,7 +56,8 @@ To store snapshots elsewhere, add a class with a `save()` method in
 
 ## Good to know
 
-- GitHub can delay or drop scheduled runs, so expect gaps. Use the fetch time in
+- GitHub's own schedule ran hours apart when tested, so it is only a backup to
+  the Cloudflare timer. Expect occasional gaps anyway. Use the fetch time in
   the file name, not an assumed 5-minute spacing.
 - GitHub turns off schedules in public repos after 60 days without repository
   activity. Re-enable it in the Actions tab.

@@ -2,10 +2,15 @@ name: Collect TTC snapshots
 
 on:
   schedule:
-    # Every 5 minutes, GitHub's shortest interval. Starting at minute 2 avoids
-    # the top of the hour, when GitHub is most likely to delay or drop runs.
+    # Backup only: GitHub runs this hours apart. The Cloudflare timer in
+    # scheduler/worker.js starts a run every 5 minutes.
     - cron: "2-57/5 * * * *"
-  workflow_dispatch: # adds a "Run workflow" button for testing
+  workflow_dispatch: # used by the timer, and adds a "Run workflow" button
+    inputs:
+      from_timer:
+        description: Follow the start date, as scheduled runs do
+        type: boolean
+        default: false
 
 permissions:
   contents: write # needed to attach snapshots to releases
@@ -33,5 +38,5 @@ jobs:
         env:
           STORAGE: github_release
           GITHUB_TOKEN: ${{ github.token }} # created by GitHub for each run
-          # Scheduled runs do nothing before this Toronto date. Manual runs do.
-          NOT_BEFORE: ${{ github.event_name == 'schedule' && '2027-01-01' || '' }}
+          # Timed runs save nothing before this Toronto date. Manual runs do.
+          NOT_BEFORE: ${{ (github.event_name == 'schedule' || inputs.from_timer) && '2027-01-01' || '' }}
